@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Neon Run — preview</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  #game { display: block; width: 100%; height: 100%; }
+  .overlay.hidden { display: none; }
+</style>
+</head>
+<body>
+<!-- Кадр геймплея для скриншот-проверки (не для игрока) -->
+<canvas id="game"></canvas>
+<div id="dbg" style="position:fixed;left:12px;bottom:10px;z-index:50;font:700 18px Consolas,monospace;color:#041018;background:#8ef7ff;padding:6px 10px;border-radius:8px;">debug</div>
+<div class="hud">
+  <div class="score-block">
+    <div class="score" id="score">0</div>
+    <div class="best">рекорд <span id="best">0</span></div>
+  </div>
+  <div class="hud-right">
+    <div class="coin-pill"><i class="coin-ico"></i><span id="coins">0</span></div>
+    <button class="pause-btn" id="pauseBtn">❚❚</button>
+  </div>
+</div>
+<div class="powerbar" id="powerbar"></div>
+<div id="overlay-start" class="hidden"></div>
+<div id="overlay-pause" class="hidden"></div>
+<div id="overlay-over" class="hidden"></div>
+<div id="over-score"></div><div id="over-coins"></div><div id="over-best"></div><div id="record-badge"></div>
+
+<script src="../game.js"></script>
+<script>
+(function () {
+  var N = window.NeonRun;
+  N.resize();
+  N.startGame();
+
+  var params = new URLSearchParams(location.search);
+  var frames = Number(params.get('frames') || 320);
+  var wantJump = params.get('jump') === '1';
+  var lane = Number(params.get('lane') || 0);
+
+  N.G.lane.target = lane;
+  for (var i = 0; i < frames; i++) {
+    if (wantJump && i === frames - 12) N.jump();
+    N.update(1 / 60);
+  }
+  if (params.get('shield') === '1') N.G.pw.shield = true;
+  if (params.get('magnet') === '1') { N.G.pw.magnet = 6; N.G.pw.boost = 4; N.G.toast = { text: 'МАГНИТ', t: 1 }; }
+  N.syncHUD(true);
+  N.render();
+
+  var dbg = document.getElementById('dbg');
+  if (dbg) {
+    dbg.textContent = 'DEBUG score=' + Math.floor(N.G.score) +
+      ' domScore=' + document.getElementById('score').textContent +
+      ' coins=' + N.G.coins +
+      ' domCoins=' + document.getElementById('coins').textContent +
+      ' speed=' + N.G.speed.toFixed(0) +
+      ' state=' + N.G.state;
+  }
+})();
+</script>
+</body>
+</html>

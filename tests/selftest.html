@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Neon Run — self test</title>
+<style>
+  body { background:#0b0d18; color:#d8e6ff; font:13px/1.6 Consolas, monospace; margin:0; }
+  #out {
+    position: fixed; inset: 0;
+    margin: 0; padding: 14px 18px;
+    background: #0b0d18;
+    color: #d8e6ff;
+    font: 15px/1.55 Consolas, "Courier New", monospace;
+    white-space: pre-wrap;
+    z-index: 99;
+    overflow: auto;
+  }
+  #out:empty { display: none; }
+</style>
+</head>
+<body>
+<!-- Минимальная копия DOM-контракта index.html: всё, что ищет game.js -->
+<canvas id="game"></canvas>
+<div id="score">0</div>
+<div id="best">0</div>
+<div id="coins">0</div>
+<div id="powerbar"></div>
+<button id="pauseBtn"></button>
+<div id="overlay-start"></div>
+<div id="overlay-pause" class="hidden"></div>
+<div id="overlay-over" class="hidden"></div>
+<div id="over-score"></div>
+<div id="over-coins"></div>
+<div id="over-best"></div>
+<div id="record-badge"></div>
+
+<pre id="out">running…</pre>
+
+<script>
+  window.__errs = [];
+  window.addEventListener('error', function (e) { window.__errs.push(e.message); });
+</script>
+<script src="../game.js"></script>
+<script>
+(function () {
+  var log = [];
+  function ok(cond, name, extra) {
+    log.push((cond ? 'PASS' : 'FAIL') + ' - ' + name + (extra !== undefined ? ' [' + extra + ']' : ''));
+  }
+
+  var N = window.NeonRun;
+  ok(!!N, 'game.js загрузился и отдал API');
+  if (!N) { finish(); return; }
+
+  var G = N.G, CFG = N.CFG;
+
+  function clearTrack() {
+    N.obstacles.forEach(function (o) { o.active = false; });
+    N.coinsArr.forEach(function (c) { c.active = false; });
+    N.powers.forEach(function (p) { p.active = false; });
+  }
+
+  // шаг симуляции с пустой трассой (без случайных столкновений)
+  function step(n, dt) {
+    dt = dt || 1 / 60;
+    for (var i = 0; i < n; i++) {
+      clearTrack();
+      G.spawnTimer = 999;
+      N.update(dt);
+    }
+  }
+
+  /* 1. Старт */
+  N.startGame();
+  ok(G.state === 'play', 'старт: state = play', G.state);
+  ok(G.score === 0 && G.coins === 0, 'старт: счёт и монеты обнулены');
+
+  /* 2. Смена полосы через lerp */
+  var before = G.lane.pos;
+  N.move(1);
+  step(6);
+  var mid = G.lane.pos;
+  ok(mid > before && mid < 1, 'полоса меняется плавно (не телепорт)', mid.toFixed(3));
+  step(40);
+  ok(Math.abs(G.lane.pos - 1) < 0.05, 'полоса дошла до целевой', G.lane.pos.toFixed(3));
+  N.move(1);
+  ok(G.lane.target === 1, 'не выходит за правую границу дороги');
+
+  /* 3. Прыжок: высота, приземление */
+  N.startGame();
+  clearTrack();
+  N.jump();
+  var apex = 0;
+  var airborneFrames = 0;
+  for (var i = 0; i < 70; i++) {
+    clearTrack(); G.spawnTimer = 999;
+    N.update(1 / 60);
+    apex = Math.max(apex, G.jump.h);
+    if (!G.jump.grounded) airborneFrames++;
+  }
+  ok(apex > 120, 'прыжок: высота достаточна', Math.round(apex));
+  ok(G.jump.grounded && G.jump.h === 0, 'прыжок: приземление');
+  ok(airborneFrames > 20 && airborneFrames < 60, 'длительность прыжка в норме', airborneFrames + ' кадров');
+
+  /* 4. Спавн + рост скорости */
+  N.startGame();
+  G.spawnTimer = 0;
+  for (var j = 0; j < 150; j++) N.update(1 / 60);
+  var activeObs = N.obstacles.filter(function (o) { return o.active; }).length;
+  ok(activeObs > 0, 'спавн препятствий работает', activeObs + ' активно');
+  ok(G.speed > CFG.startSpeed, 'скорость растёт со временем', G.speed.toFixed(1));
+  ok(G.score > 0, 'очки начисляются', Math.floor(G.score));
+  ok(N.obstacles.length === 26, 'пул объектов не растёт', N.obstacles.length);
+
+  /* 5. Подбор монеты */
+  N.startGame();
+  clearTrack();
+  G.spawnTimer = 999;
+  var coin = N.coinsArr[0];
+  coin.active = true; coin.x = G.lane.pos; coin.z = 10; coin.h = 0;
+  var coinsBefore = G.coins;
+  N.update(1 / 60);
+  ok(G.coins === coinsBefore + 1, 'подбор монеты');
+
+  /* 6. Столкновение с высоким препятствием */
+  N.startGame();
+  clearTrack();
+  G.spawnTimer = 999;
+  G.pw.shield = false; G.pw.invuln = 0;
+  var obs = N.obstacles[0];
+  obs.active = true; obs.x = G.lane.pos; obs.z = 10; obs.type = 'tall';
+  N.update(1 / 60);
+  ok(G.state === 'over', 'столкновение -> game over', G.state);
+
+  /* 7. Щит поглощает удар */
+  N.startGame();
+  clearTrack();
+  G.spawnTimer = 999;
+  G.pw.shield = true;
+  var obs2 = N.obstacles[0];
+  obs2.active = true; obs2.x = G.lane.pos; obs2.z = 10; obs2.type = 'tall';
+  N.update(1 / 60);
+  ok(G.state === 'play' && G.pw.shield === false, 'щит поглощает удар');
+  ok(G.pw.invuln > 0, 'после щита есть неуязвимость', G.pw.invuln.toFixed(2));
+
+  /* 8. Низкое препятствие перепрыгивается */
+  N.startGame();
+  clearTrack();
+  G.spawnTimer = 999;
+  G.jump.h = CFG.jumpClear + 20;
+  G.jump.grounded = false;
+  var obs3 = N.obstacles[0];
+  obs3.active = true; obs3.x = G.lane.pos; obs3.z = 10; obs3.type = 'low';
+  N.update(1 / 60);
+  ok(G.state === 'play', 'низкое препятствие перепрыгнуто', G.state);
+
+  /* 9. Сбор бонуса */
+  N.startGame();
+  clearTrack();
+  G.spawnTimer = 999;
+  var pw = N.powers[0];
+  pw.active = true; pw.x = G.lane.pos; pw.z = 10; pw.kind = 'magnet';
+  N.update(1 / 60);
+  ok(G.pw.magnet > 0, 'бонус срабатывает', G.pw.magnet.toFixed(1));
+
+  /* 10. Рендер не падает */
+  try {
+    N.render();
+    ok(true, 'render() без исключений');
+  } catch (e) {
+    ok(false, 'render() без исключений', e.message);
+  }
+
+  /* 11. Рекорд сохраняется */
+  ok(typeof G.best === 'number', 'рекорд читается из памяти', G.best);
+
+  finish();
+
+  function finish() {
+    if (window.__errs.length) {
+      log.push('JS ERRORS: ' + window.__errs.join(' | '));
+    } else {
+      log.push('NO JS ERRORS');
+    }
+    var fails = log.filter(function (s) { return s.indexOf('FAIL') === 0; }).length;
+    log.unshift(fails === 0 ? 'RESULT: ALL PASS' : 'RESULT: ' + fails + ' FAIL(S)');
+    document.getElementById('out').textContent = log.join('\n');
+  }
+})();
+</script>
+</body>
+</html>

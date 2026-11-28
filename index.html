@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05060f">
+<title>Neon Run — прототип раннера</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="score-block">
+      <div class="score" id="score">0</div>
+      <div class="best">рекорд <span id="best">0</span></div>
+    </div>
+    <div class="hud-right">
+      <div class="coin-pill"><i class="coin-ico"></i><span id="coins">0</span></div>
+      <button class="pause-btn hidden" id="pauseBtn" aria-label="Пауза">❚❚</button>
+    </div>
+  </div>
+
+  <div class="powerbar" id="powerbar"></div>
+
+  <!-- Старт -->
+  <div class="overlay" id="overlay-start">
+    <h1>NEON<span>RUN</span></h1>
+    <p class="sub">Три полосы. Один бегун. Бесконечная трасса.</p>
+    <ul class="hints">
+      <li><b>← →</b> или <b>A D</b> — смена полосы</li>
+      <li><b>Пробел</b>, <b>W</b>, <b>↑</b> — прыжок</li>
+      <li><b>P</b> / <b>Esc</b> — пауза</li>
+      <li class="touch-only">Свайп влево/вправо — полоса, тап — прыжок</li>
+    </ul>
+    <button class="btn primary" id="startBtn">Играть</button>
+    <p class="foot">Прототип · прогресс хранится в браузере</p>
+  </div>
+
+  <!-- Пауза -->
+  <div class="overlay hidden" id="overlay-pause">
+    <h2>Пауза</h2>
+    <button class="btn primary" id="resumeBtn">Продолжить</button>
+    <button class="btn ghost" id="menuBtn">В меню</button>
+  </div>
+
+  <!-- Конец игры -->
+  <div class="overlay hidden" id="overlay-over">
+    <h2>Забег окончен</h2>
+    <div class="record hidden" id="record-badge">Новый рекорд!</div>
+    <div class="stats">
+      <div><span id="over-score">0</span><small>очки</small></div>
+      <div><span id="over-coins">0</span><small>монеты</small></div>
+      <div><span id="over-best">0</span><small>рекорд</small></div>
+    </div>
+    <button class="btn primary" id="restartBtn">Ещё раз</button>
+    <button class="btn ghost" id="menuBtn2">В меню</button>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
